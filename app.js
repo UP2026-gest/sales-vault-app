@@ -523,8 +523,9 @@ async function syncPull(silent = false){
   }
 
   if(result.content === null){
-    // File non esiste ancora su GitHub
+    // File non esiste ancora su GitHub: se qui ci sono dati, li carico subito
     GH.saveSha(null);
+    if((db.opportunities||[]).length || (db.leads||[]).length) { syncSave(); return true; }
     if(!silent) setGhStatus("Pronto — nessun dato remoto ancora", "info");
     return true;
   }
@@ -537,8 +538,23 @@ async function syncPull(silent = false){
   refreshLeadDatalist();
   renderAllSafe();
 
+  // Se su questo PC c'è qualcosa che GitHub non ha (opportunità create qui, modifiche
+  // più recenti, rubrica, eliminazioni), lo carico subito invece di aspettare il
+  // prossimo salvataggio: altrimenti gli altri non lo vedono.
+  if(localHasNews(db, remote)){ syncSave(); return true; }
+
   if(!silent) setGhStatus(`Sincronizzato — ${fmtItDateTime(db.updatedAt)}`, "ok");
   return true;
+}
+
+function localHasNews(merged, remote){
+  const sig = arr => JSON.stringify((arr||[]).map(o => [o.id, o.updatedAt||""]).sort());
+  const lsig = arr => JSON.stringify((arr||[]).map(l => [String(l.name||"").trim().toLowerCase(), l.updatedAt||""]).sort());
+  const dsig = arr => JSON.stringify((arr||[]).map(x => [x.id, x.at||""]).sort());
+  return sig(merged.opportunities) !== sig(remote.opportunities)
+      || lsig(merged.leads) !== lsig(remote.leads)
+      || dsig(merged.deleted) !== dsig(remote.deleted)
+      || JSON.stringify(normalizeSalespeopleList(merged.salespeople)) !== JSON.stringify(normalizeSalespeopleList(remote.salespeople));
 }
 
 /**

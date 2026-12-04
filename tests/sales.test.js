@@ -238,5 +238,23 @@ async function run(){
   }
 }
 
-module.exports = { run, seedDb };
-if(require.main === module) run().then(() => process.exit(require('./helpers').summary() ? 1 : 0));
+async function runSecondPc(){
+  // Un PC che ha opportunità solo in locale (es. Silvia) si collega: devono arrivare su GitHub subito
+  const remote = { data: seedDb(), puts: 0 };
+  const loc = seedDb();
+  loc.opportunities.push(opp('S1', 11, { owner: 'Silvia', name: 'Solo sul PC di Silvia', updatedAt: now }));
+  loc.leads.push({ name: 'Cliente di Silvia', updatedAt: now, createdAt: now });
+  const w = openPage({ file: 'index.html', inlineScripts: ['app.js'], remote,
+    storage: { sales_vault_v1: loc, sales_vault_gh_config: { token: 't', owner: 'o', repo: 'r', path: 'data/s.json' } } });
+  await wait(600);
+  suite('Sales Vault — collegamento di un secondo PC');
+  ok(remote.data.opportunities.some(o => o.id === 'S1') && remote.data.leads.some(l => l.name === 'Cliente di Silvia'),
+    'le opportunità presenti solo su quel PC arrivano su GitHub appena si collega');
+  const puts = remote.puts;
+  w.eval('syncPull(true)'); await wait(400);
+  ok(remote.puts === puts, 'se non c\'è niente di nuovo non ricarica nulla');
+  w.close();
+}
+
+module.exports = { run: async () => { await run(); await runSecondPc(); }, seedDb };
+if(require.main === module) module.exports.run().then(() => process.exit(require('./helpers').summary() ? 1 : 0));
