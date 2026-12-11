@@ -960,13 +960,7 @@ function renderList(){
   if(_filterAction==='open') list=list.filter(m=>(m.actions||[]).some(a=>!a.done));
   if(_filterAction==='overdue') list=list.filter(m=>(m.actions||[]).some(a=>!a.done&&a.date&&a.date<todayStr()));
   if(_filterYear!=='all') list=list.filter(m=>(m.date||'').startsWith(_filterYear));
-  if(_search) list=list.filter(m=>
-    (m.title||'').toLowerCase().includes(_search)||
-    (m.client||'').toLowerCase().includes(_search)||
-    (m.notes||'').toLowerCase().includes(_search)||
-    (m.participants||[]).some(p=>p.toLowerCase().includes(_search))||
-    (m.agenda||[]).some(a=>(typeof a==='string'?a:(a.text||'')).toLowerCase().includes(_search))
-  );
+  if(_search) list=list.filter(m=>meetingText(m).includes(_search));
   list.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
 
   // Aggiorna filtro anni
@@ -1596,7 +1590,17 @@ $('btnChangePinSave').onclick = () => {
 // FILTRI
 // ══════════════════════════════════════════
 $('btnNewMeet').onclick=()=>{ if(currentUser) openMeetModal(null); };
-$('searchQ').oninput=e=>{ _search=e.target.value.toLowerCase().trim(); renderList(); };
+// Tutto il testo di una riunione, per la ricerca: titolo, cliente, note, partecipanti,
+// punti dell'ordine del giorno con le loro note, azioni con responsabile, argomenti.
+// Maiuscole e accenti non contano.
+function meetingText(m){
+  const parts=[m.title,m.client,m.notes,m.topic,...(m.topics||[]),...(m.participants||[])];
+  for(const a of (m.agenda||[])){ if(typeof a==='string') parts.push(a); else parts.push(a?.text,a?.notes); }
+  for(const a of (m.actions||[])) parts.push(a?.text,a?.who);
+  return normSearch(parts.filter(Boolean).join(' \n '));
+}
+function normSearch(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+$('searchQ').oninput=e=>{ _search=normSearch(e.target.value).trim(); renderList(); };
 $('yearFilter').onchange=e=>{ _filterYear=e.target.value; renderList(); };
 
 document.querySelectorAll('.f-btn[data-t]').forEach(b=>{
