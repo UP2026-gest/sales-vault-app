@@ -33,6 +33,14 @@ async function run(){
   ok(M('1').notes === 'già confermato, novità più avanti', 'accenti rovinati riparati in locale');
   ok(/già confermato/.test(JSON.stringify(remote.data)), 'testo riparato riscritto su GitHub');
 
+  suite('Meeting Vault — ricerca');
+  const found = q => { $('searchQ').value = q; $('searchQ').dispatchEvent(new w.Event('input')); return w.eval('[...document.querySelectorAll("#meetList [data-id], .meet-item")].length'); };
+  const onlyFound = q => { found(q); return w.eval(`JSON.stringify(db.meetings.filter(m=>meetingText(m).includes(_search)).map(m=>m.id))`); };
+  ok(onlyFound('nota due') === '["2"]', 'trova le parole scritte nelle note dei punti');
+  w.eval(`db.meetings.find(m=>m.id==='3').actions=[{id:'x',text:'Richiamare Nexi per il preventivo',who:'Silvia',done:false}]`);
+  ok(onlyFound('NEXI') === '["3"]', 'trova le parole nelle azioni, maiuscole o minuscole');
+  ok(onlyFound('novita') === '["1"]', 'gli accenti non contano (novita trova novità)');
+  found('');
   suite('Meeting Vault — finestre');
   ok(/repository: r/.test($('ghStatus').textContent), 'la riga di stato mostra su quale repository salva');
   $('ghStatus').click();
